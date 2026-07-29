@@ -3,6 +3,7 @@ import { kv } from "@vercel/kv";
 import { put } from "@vercel/blob";
 import { GoogleGenAI } from "@google/genai";
 import { THEMES, THEME_REFERENCES } from "@/lib/constants";
+import { isBaseChampionKey } from "@/lib/champions";
 import {
   generateWithGemini,
   generateWithPollinations,
@@ -141,7 +142,13 @@ async function getChampions(version: string) {
     `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion.json`,
   );
   const data = await res.json();
-  return data.data; // format: { Aatrox: { ... }, Ahri: { ... } }
+  // Strip DDragon's alternate-art entries (`Jade_*` etc). Without this the
+  // picker can draw `Brand` and `Jade_Brand` as the two champions — distinct
+  // keys, identical answer — making the puzzle unsolvable.
+  const all = data.data as Record<string, { id: string; name: string }>;
+  return Object.fromEntries(
+    Object.entries(all).filter(([key]) => isBaseChampionKey(key)),
+  );
 }
 
 // Helper to fetch full per-champion detail (includes lore, tags, allytips, skins)

@@ -2,6 +2,7 @@
 
 import { kv } from '@vercel/kv';
 import { computeUserStats, type UserResult, type UserStats } from '@/lib/stats';
+import { isBaseChampionKey } from '@/lib/champions';
 
 type DailyPuzzle = {
   champA: string;
@@ -219,9 +220,15 @@ export async function getChampionHint(slot: 'A' | 'B'): Promise<{ role: string }
       `https://ddragon.leagueoflegends.com/cdn/${latest}/data/en_US/champion.json`,
     );
     const data = await cRes.json();
-    const champ = Object.values(data.data).find(
-      (c) => (c as { name?: string }).name?.toLowerCase() === name.toLowerCase(),
-    ) as { tags?: string[] } | undefined;
+    // Match against base entries only — `Jade_*` variants share the display
+    // name and can win the lookup, and they don't carry reliable tags.
+    const champ = Object.entries(
+      data.data as Record<string, { name?: string; tags?: string[] }>,
+    ).find(
+      ([key, c]) =>
+        isBaseChampionKey(key) &&
+        c.name?.toLowerCase() === name.toLowerCase(),
+    )?.[1];
     const role = champ?.tags?.[0] ?? 'Unknown';
     return { role };
   } catch (error) {

@@ -6,7 +6,7 @@ import Select, { StylesConfig, SelectInstance } from 'react-select';
 import { THEMES } from '@/lib/constants';
 import { computeBaseScore, computeFinalScore, BONUS_POINTS, HINT_ROLE_COST, HINT_ZOOM_COST, REVEAL_CHAMPION_COST } from '@/lib/scoring';
 import { buildShareText } from '@/lib/share';
-import { isCacheFresh, readChampCache, writeChampCache } from '@/lib/champions';
+import { championNamesFrom, isCacheFresh, readChampCache, writeChampCache } from '@/lib/champions';
 import {
     submitChampionGuess,
     submitThemeGuess,
@@ -159,8 +159,7 @@ export default function GameInterface({ initialData }: GameInterfaceProps) {
                 }
                 const cRes = await fetch(`https://ddragon.leagueoflegends.com/cdn/${latest}/data/en_US/champion.json`);
                 const data = await cRes.json();
-                const names = Object.values(data.data).map((c) => (c as { name: string }).name);
-                names.sort();
+                const names = championNamesFrom(data.data);
                 setChampionsList(names);
                 writeChampCache({ version: latest, names, fetchedAt: Date.now() });
             } catch (e) {
@@ -542,7 +541,15 @@ export default function GameInterface({ initialData }: GameInterfaceProps) {
     };
 
     const rawOptions = phase === 'phase1' ? championsList : THEMES;
-    const availableOptions = rawOptions.filter((opt) => !wrongGuesses.includes(opt));
+    // Hide anything already resolved: wrong guesses, and champions that have
+    // been identified (or hint-revealed) into a slot — re-picking those is
+    // always a no-op, so leaving them in reads as "my pick didn't register".
+    const usedOptions = new Set<string>(wrongGuesses);
+    if (phase === 'phase1') {
+        if (revealedNames.A) usedOptions.add(revealedNames.A);
+        if (revealedNames.B) usedOptions.add(revealedNames.B);
+    }
+    const availableOptions = rawOptions.filter((opt) => !usedOptions.has(opt));
     const selectOptions = availableOptions.map((opt) => ({ value: opt, label: opt }));
 
     const canOpenFullImage = zoomLevel <= 1.0;
