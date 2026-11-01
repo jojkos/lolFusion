@@ -1,0 +1,29 @@
+name: Mythic Shop watch
+
+on:
+  schedule:
+    # The Mythic Shop rotates around 00:00 and 18:00 UTC, check shortly after both.
+    - cron: '30 0 * * *'
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+    inputs:
+      skins:
+        description: 'Override watched skins (comma-separated), e.g. a skin in the shop now to test alerts'
+        required: false
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/mythic-shop-watch.mjs
+        env:
+          WATCH_SKINS: ${{ inputs.skins || vars.WATCH_SKINS }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
